@@ -72,6 +72,18 @@ Call `agentreplay.init()` before the first LLM client call. Code that did
 `from litellm import completion` before `init()` keeps the unpatched function.
 Don't both auto-wrap and hand-decorate the same LangChain/CrewAI tool (you'd get two spans).
 
+### Offline CrewAI example
+
+[`examples/crewai_offline.py`](examples/crewai_offline.py) uses a deterministic
+`BaseLLM` fake provider and needs no API key or network:
+
+```bash
+pip install -e ".[crewai]"
+python examples/crewai_offline.py
+```
+
+`agentreplay.init()` records the tool call through the CrewAI adapter.
+
 ### LangGraph
 
 ```python
@@ -266,6 +278,44 @@ LangChain/CrewAI auto-wrap) can be enforced, and `allowed_tools` must use the re
 tool names. `agentreplay agent revoke <agent_id> <version>` stops running agents within seconds.
 `max_spend_inr` is in rupees and needs a `ToolBinding(amount_arg=...)` to know which
 argument is the amount.
+
+### Alert delivery channels
+
+A halt can deliver an alert to a webhook, Slack, email, or a custom channel.
+Configure channels and routes when calling `govern()`:
+
+```python
+import os
+
+from controlplane.govern import AlertRoute, SlackChannel, WebhookChannel
+from controlplane.onboard import govern
+
+channels = [
+    WebhookChannel(
+        "https://example.test/agentreplay",
+        secret=os.environ["AGENTREPLAY_WEBHOOK_SECRET"],
+    ),
+    SlackChannel(os.environ["AGENTREPLAY_SLACK_WEBHOOK"]),
+]
+
+govern(
+    "support-bot",
+    allowed_tools=["lookup_order", "issue_refund"],
+    channels=channels,
+    routes=[
+        AlertRoute(
+            channels=("webhook", "slack"),
+            minimum_severity="high",
+        )
+    ],
+)
+```
+
+The built-in channels retry transient `429` and `5xx` responses with bounded
+exponential backoff. Delivery failures never prevent the guard from halting the
+run. Keep webhook secrets, Slack webhook URLs, SMTP credentials, and other
+tokens in environment variables; never commit them. Webhook signatures use the
+`X-AgentReplay-Signature` header with an HMAC-SHA256 digest.
 
 ## Try it with no API key
 

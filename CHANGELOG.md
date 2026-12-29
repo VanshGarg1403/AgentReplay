@@ -10,7 +10,11 @@ All notable changes are documented here. Format based on
 - SDK / Replay: explicit, opt-in tool sandbox mode (`@agentreplay.tool(sandbox=True)`,
   `SandboxConfig`, `agentreplay replay --sandbox-config`) with production-endpoint
   and SSRF guards plus separate redacted sandbox recordings (#157).
-
+- Cursor pagination across ingest list endpoints (`runs`, `runs/{id}/spans`, `incidents`,
+  `filings`, `model-runs`, `regression-cases`, `results`, `auth-events`, `trust/history`)
+  with composite keyset indexes, consistent `{"items", "next_cursor", "total_count"}`
+  envelope (`?envelope=true` / `?cursor=`), `Deprecation` headers on legacy defaults,
+  SDK/controlplane multi-page fetching, and Load More + counts in the web viewer (#147, #14, #46).
 - Redaction v2: free-text PII/secret detectors (email, phone, Luhn-checked card numbers,
   API-key shapes, JWTs, mod-97 IBANs), named profiles (`off`, `standard`, `strict`) with
   custom regex/callable rules, deterministic reversible-within-run tokenization, and

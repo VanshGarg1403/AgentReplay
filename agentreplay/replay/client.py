@@ -119,7 +119,9 @@ def _resolve_or_raise(run: RecordedRun, call_site: str, kwargs: dict) -> Any:
             request_payload=request_payload,
             fingerprint=compute_fingerprint(request_payload),
             recorded_count=run.call_site_total(call_site),
-            expected_request=run.last_request(call_site),
+            expected_request=(
+                run.next_request(call_site) if run.strict else run.last_request(call_site)
+            ),
         )
     if call.error is not None:
         raise ReplayedError(call.error)
@@ -203,6 +205,7 @@ def unpatch_replay() -> None:
 @contextmanager
 def replay_mode(
     spans: Any,
+    strict_matching: bool = False,
     *,
     sandbox: Optional[SandboxConfig] = None,
     sandbox_tools: Optional[Iterable[str]] = None,
@@ -233,6 +236,10 @@ def replay_mode(
     a live call/tool invocation has no recorded match, or `ReplayedError`
     if the matched recorded call originally failed. Always unpatches /
     disarms on exit, even on exception.
+
+    `strict_matching=True` makes LLM replay fingerprint-only: a request that
+    differs from every unconsumed recording raises `ReplayDivergence` (with a
+    diff) instead of receiving the next recorded response. Default is False.
     """
     sandbox_session: Optional[SandboxSession] = None
     effective_output: Optional[Union[str, Path]] = None
@@ -264,7 +271,7 @@ def replay_mode(
                     )
 
     session = ReplaySession(
-        llm=RecordedRun(spans, span_type="llm"),
+        llm=RecordedRun(spans, span_type="llm", strict=strict_matching),
         tool=RecordedRun(spans, span_type="tool"),
         policy=RecordedRun(spans, span_type="policy"),
         sandbox=sandbox_session,
